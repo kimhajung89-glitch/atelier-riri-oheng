@@ -317,6 +317,12 @@ finally{$("calc").disabled=false}
 <script>
 /* 구매 링크 설정: 공통 상품 URL 또는 원석별 URL을 등록하세요. */
 const RIRI_PURCHASE_URL = "https://mkt.shopping.naver.com/link/6b2c9da0364ebd3dd628a42b";
+const RIRI_EVENT_URL = "https://mkt.shopping.naver.com/link/6b2cb251d5ca0b1a215d867a";
+const RIRI_EVENT_START = Date.parse("2026-12-28T00:00:00+09:00");
+const RIRI_EVENT_END = Date.parse("2027-01-11T00:00:00+09:00");
+function ririEventActive(now=Date.now()){
+  return now>=RIRI_EVENT_START&&now<RIRI_EVENT_END;
+}
 const RIRI_STONE_URLS = {"페리도트":"","가넷":"","호안석":"","문스톤":"","블루 아파타이트":""};
 (function(){
  const link=document.getElementById("purchaseLink");
@@ -329,7 +335,7 @@ const RIRI_STONE_URLS = {"페리도트":"","가넷":"","호안석":"","문스톤
  }
  function syncPurchase(){
    const stone=stones.querySelector("strong")?.textContent?.trim()||"";
-   const url=safeURL(RIRI_STONE_URLS[stone])||safeURL(RIRI_PURCHASE_URL);
+   const url=ririEventActive()?safeURL(RIRI_EVENT_URL):(safeURL(RIRI_STONE_URLS[stone])||safeURL(RIRI_PURCHASE_URL));
    if(url&&!result.classList.contains("hidden")){
      link.href=url;link.removeAttribute("aria-disabled");
      link.textContent=stone?stone+" 팔찌 구매하기":"내 개운원석매듭팔찌 구매하기";
@@ -340,7 +346,21 @@ const RIRI_STONE_URLS = {"페리도트":"","가넷":"","호안석":"","문스톤
      help.textContent="상품 링크 준비 중입니다.";
    }
  }
- link.addEventListener("click",event=>{if(!link.hasAttribute("href"))event.preventDefault()});
+ // Refresh on purchase and on returning to a previously opened page.
+ link.addEventListener("click",event=>{syncPurchase();if(!link.hasAttribute("href"))event.preventDefault()});
+ link.addEventListener("auxclick",syncPurchase);
+ link.addEventListener("contextmenu",syncPurchase);
+ window.addEventListener("pageshow",syncPurchase);
+ window.addEventListener("focus",syncPurchase);
+ document.addEventListener("visibilitychange",syncPurchase);
+ // Keep an already-open result current at the Korean-time event boundaries.
+ function scheduleBoundary(){
+   syncPurchase();
+   const now=Date.now();
+   const next=now<RIRI_EVENT_START?RIRI_EVENT_START:now<RIRI_EVENT_END?RIRI_EVENT_END:null;
+   if(next!==null)setTimeout(scheduleBoundary,Math.min(Math.max(1,next-now),2147483647));
+ }
+ scheduleBoundary();
  new MutationObserver(syncPurchase).observe(stones,{childList:true,subtree:true});
  new MutationObserver(syncPurchase).observe(result,{attributes:true,attributeFilter:["class"]});
  syncPurchase();
